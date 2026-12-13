@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CTMD physics lab</title>
+<meta name="claude:search" content="Interactive physics simulator of a rolling eccentric-cylinder tuned mass damper on a curved track. Edit component geometry, masses, friction and damping, run free, harmonic or stepped-sine base excitation, and watch a 3D view with response, contact-force and energy-balance plots. Research tool in the style of a multibody dynamics workbench.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f3ec);--mut:light-dark(#5b6470,#93a59a);--line:light-dark(#e3e7ea,#1f3328);--card:light-dark(#f6f8f9,#0c1d14);--acc:#00a862;--mist:light-dark(#eafaf2,#0e2a1c);--warn:#d9480f;--blue:#2563eb;--violet:#7c3aed}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
+h1{font-size:clamp(24px,3.2vw,36px);line-height:1.05}
+h2{font-size:17px}
+header{background:var(--acc);color:#fff;padding:18px 20px 16px}
+header p{margin:6px 0 0;max-width:900px;opacity:.95;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:0;max-width:1600px;margin:0 auto}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+aside{border-right:1px solid var(--line);padding:12px 14px 40px;max-height:calc(100vh - 0px);overflow:auto;position:sticky;top:0}
+@media(max-width:980px){aside{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}}
+section.work{padding:12px 16px 40px}
+details{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:var(--card)}
+summary{cursor:pointer;padding:8px 10px;font-weight:600;font-family:"Space Grotesk",sans-serif}
+.fields{padding:4px 10px 10px;display:grid;gap:6px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 92px 22px;align-items:center;gap:6px;font-size:13px}
+.f label{line-height:1.2}.f label small{color:var(--mut);display:block;font-size:11.5px}
+input,select,button{font:inherit;font-size:14px;color:var(--ink)}
+input[type=number],select{width:100%;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.b{font-size:10.5px;font-weight:600;border-radius:4px;text-align:center;padding:1px 0;cursor:help}
+.b.M{background:#d3f4e3;color:#05623a}.b.C{background:#dbe7ff;color:#1e40af}.b.Cal{background:#efe1ff;color:#5b21b6}.b.A{background:#ffe4d6;color:#9a3412}.b.U{background:#fff3bf;color:#7a5b00}.b.N{background:#e9ecef;color:#495057}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.viewwrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+@media(max-width:1250px){.viewwrap{grid-template-columns:minmax(0,1fr)}}
+#view{width:100%;height:min(52vh,460px);border-radius:10px;background:light-dark(#eef2f3,#0a1811);display:block;touch-action:none}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:10px 0}
+.kp div{background:var(--mist);border-radius:8px;padding:8px 10px}.kp b{display:block;font:600 20px "Space Grotesk",sans-serif}.kp span{font-size:12px;color:var(--mut)}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;margin-top:12px}
+canvas.plot{width:100%;height:210px;display:block}
+.plotcard h3{font-size:14px;margin-bottom:4px}
+.note{font-size:12.5px;color:var(--mut)}
+.warn{color:var(--warn);font-weight:600}
+.ok{color:var(--acc);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 0}.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:6px}#prog i{display:block;height:100%;width:0;background:var(--acc)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>CTMD physics lab</h1>
+  <p>Rolling eccentric cylinder on a circular track, coupled to the laboratory SDOF platform. Equations of the thesis (rolling without slip) extended by an independent spin coordinate for stick–slip, Coulomb contact friction and rolling resistance. Every input carries its evidence status.</p>
+</header>
+<main>
+<aside>
+  <div class="row" style="justify-content:space-between">
+    <h2>Configuration</h2>
+    <span class="note">badges: <span class="b M" style="padding:1px 4px">M</span> measured <span class="b C" style="padding:1px 4px">C</span> calc. <span class="b Cal" style="padding:1px 4px">Cal</span> fitted <span class="b A" style="padding:1px 4px">A</span> assumed <span class="b U" style="padding:1px 4px">U</span> edited</span>
+  </div>
+  <div class="f" style="grid-template-columns:minmax(0,1fr);margin:8px 0">
+    <select id="preset" aria-label="Preset"></select>
+  </div>
+  <div id="groups"></div>
+  <div class="row" style="margin-top:10px">
+    <button class="pri" id="run">Run simulation</button>
+    <button id="sweep">Frequency sweep study</button>
+  </div>
+  <div id="prog"><i></i></div>
+  <p class="note" id="runinfo"></p>
+  <details>
+    <summary>Drive with a measured record</summary>
+    <div class="fields">
+      <p class="note">Kyowa CSV (time, base acc., platform acc. in m/s²). The base channel drives the model; the platform channel is overlaid for comparison. Only linear detrending is applied, not the thesis band-pass, so compare shapes, not filtered peaks.</p>
+      <input type="file" id="file" accept=".csv,.CSV,.txt">
+      <p class="note" id="fileinfo"></p>
+    </div>
+  </details>
+</aside>
+<section class="work">
+  <div class="viewwrap">
+    <div>
+      <canvas id="view" aria-label="3D view of the CTMD"></canvas>
+      <div class="row" style="margin-top:8px">
+        <button id="play">Pause</button>
+        <label class="note" for="speed">speed</label>
+        <select id="speed" style="width:auto"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>5</option><option>20</option></select>
+        <label class="note"><input type="checkbox" id="showF" checked> contact force</label>
+        <span class="note" id="tnow">t = 0.00 s</span>
+      </div>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="time">
+      <p class="note">Drag to orbit, wheel to zoom. Cylinder length and track width are drawn for clarity only (not model inputs). Red dot: centre of mass G. Arrow: contact force on the cylinder.</p>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Derived properties</h2>
+        <div class="kp" id="kp"></div>
+        <table id="dtab"></table>
+        <p class="note" id="stab"></p>
+      </div>
+      <div class="card" style="margin-top:10px">
+        <h2>Run checks</h2>
+        <table id="checks"></table>
+      </div>
+    </div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="on" data-tab="time">Time response</button>
+    <button data-tab="freq">Frequency behaviour</button>
+    <button data-tab="sweep">Sweep study</button>
+  </div>
+  <div id="tab-time" class="plots"></div>
+  <div id="tab-freq" class="plots" hidden></div>
+  <div id="tab-sweep" class="plots" hidden></div>
+  <details style="margin-top:16px">
+    <summary>Model, assumptions and verification</summary>
+    <div class="fields" style="font-size:13.5px">
+      <p><b>Coordinates.</b> x platform displacement relative to the base; φ rolling angle of the cylinder axis at the track centre (from the downward vertical); θ absolute spin, positive in the same sense as φ. Rolling without slip means v<sub>s</sub> = ρφ̇ + rθ̇ = 0, i.e. θ = −κφ with ρ = R − r, κ = ρ/r. e &gt; 0 puts the centre of mass above the axis (thesis convention).</p>
+      <p><b>Equations.</b> M(ẍ+a) + m a<sub>Gx</sub> + Cẋ + Kx + F<sub>rail</sub> = 0; mρ(a<sub>G</sub>·e<sub>t</sub>) + mgρ sin φ − ρF<sub>t</sub> = 0; −me(a<sub>Gx</sub> cos θ + a<sub>Gy</sub> sin θ) + I<sub>G</sub>θ̈ − mge sin θ − rF<sub>t</sub> − M<sub>c</sub> = 0, with the normal force N from Newton's law on the absorber. Stick: ρφ̈ + rθ̈ = 0. Slip: F<sub>t</sub> = −μ<sub>k</sub> sgn(v<sub>s</sub>) N. Contact couple M<sub>c</sub> = −(c<sub>φ</sub>/κ²)θ̇ − δ<sub>rr</sub>N sgn(θ̇). Under rolling without slip these reduce exactly to thesis Eqs. (eomx) and (eomphi) (SymPy proof in the project).</p>
+      <p><b>Assumptions.</b> Rigid bodies, planar motion, circular track, point contact. The viscous rolling damping is the thesis's c<sub>φ</sub>; in slip phases it is attributed to the spin rate (a modelling choice). Friction coefficients and rolling resistance of the EVA–sandpaper contact were never measured: their values here are placeholders to explore sensitivity, not evidence. ζ<sub>φ</sub> = 2.79 % was fitted on one release of one configuration (100 mm, 4 %, Above) and is transferred to the others as an assumption. A run stops if the normal force reaches zero (flight is not modelled).</p>
+      <p><b>Numerics.</b> Fourth-order Runge–Kutta with a fixed step; stick→slip, slip-stop and lift-off instants are located by bisection to 10⁻¹⁰ s. The energy-balance residual |E − E₀ + D − W| is reported for every run. This engine is cross-checked against the Python reference core (scipy DOP853), which passes 45 verification tests including the 27 rows of thesis Table B.2.</p>
+    </div>
+  </details>
+</section>
+</main>
+<script id="engine-src" type="text/plain">/*ENGINE*/</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const ENGINE_SRC = document.getElementById('engine-src').textContent;
+(new Function(ENGINE_SRC)).call(window);
+const E = window.CTMD;
+const $ = id => document.getElementById(id);
+
+/* ---------------- lab data (thesis, signed copy 2026-12-08) ---------------- */
+const GROUPS = {
+  '100-3': [53, 40, 32, 6, 80, 212, 27, 136, 3], '100-4': [53, 40, 32, 25, 80, 212, 27, 259, 4], '100-5': [53, 40, 32, 18, 80, 212, 27, 385, 5],
+  '120-3': [63, 45, 23, 11, 90, 218, 33, 136, 11], '120-4': [63, 45, 32, 20, 90, 218, 33, 249, 10], '120-5': [63, 45, 32, 23, 90, 218, 33, 378, 9.5],
+  '140-3': [73, 60, 23, 11, 120, 209, 40, 139, 19], '140-4': [73, 60, 23, 11, 120, 209, 40, 250, 17], '140-5': [73, 60, 23, 11, 120, 209, 40, 373, 16]};
+const POS = { Above: 1, Center: 0, Below: -1 };
+const SRC_MASS = 'thesis Table "masses" (Sec. 3.5.1): weighed';
+const SRC_DIM = 'thesis Table B.1 (dimensions used for I_G)';
+
+/* field: [id, label, unit, toSI, step, badge, source, group] */
+const F = [
+  ['R', 'Track radius R', 'mm', 1e-3, 1, 'M', 'thesis Sec. 3.5.1: R = 168 mm', 'Track'],
+  ['r_o', 'Rolling radius r (incl. EVA)', 'mm', 1e-3, 0.5, 'M', SRC_DIM + '; r_o includes the 3 mm EVA layer', 'Cylinder'],
+  ['r_i', 'Inner radius r_i', 'mm', 1e-3, 0.5, 'M', SRC_DIM, 'Cylinder'],
+  ['m_c', 'Cylinder mass incl. EVA', 'g', 1e-3, 1, 'M', SRC_MASS, 'Cylinder'],
+  ['t_eva', 'EVA layer thickness', 'mm', 1e-3, 0.5, 'M', 'thesis Sec. 3.5.1 (nominal 3 mm)', 'Cylinder'],
+  ['m_eva', 'EVA layer mass (0 = uniform shell)', 'g', 1e-3, 1, 'A', 'Not measured. 0 keeps the thesis idealisation (EVA with the shell density). Enter a mass to test the two-layer inertia.', 'Cylinder'],
+  ['m_r', 'Rod mass', 'g', 1e-3, 1, 'M', SRC_MASS, 'Rod'],
+  ['L_r', 'Rod length', 'mm', 1e-3, 1, 'M', SRC_DIM + '; L_r = 2 r_i', 'Rod'],
+  ['m_e', 'Eccentric mass m_e', 'g', 1e-3, 1, 'M', SRC_MASS, 'Eccentric mass'],
+  ['a', 'Block side a', 'mm', 1e-3, 1, 'M', SRC_DIM, 'Eccentric mass'],
+  ['b', 'Block side b', 'mm', 1e-3, 1, 'M', SRC_DIM, 'Eccentric mass'],
+  ['h', 'Offset h (+ above axis)', 'mm', 1e-3, 0.5, 'M', 'Above offset set with the tuning application; Below = mirrored', 'Eccentric mass'],
+  ['I_extra', 'Inertia correction', 'kg·m²·1e-4', 1e-4, 0.01, 'A', 'Add to I_G to test inertia uncertainty (0 = thesis Eq. B.1)', 'Eccentric mass'],
+  ['M', 'Platform moving mass M', 'kg', 1, 0.01, 'M', 'thesis Sec. 3.5.2: platform + track 4.356 kg + plates 8.000 kg', 'Structure'],
+  ['f_s', 'Platform frequency', 'Hz', 1, 0.005, 'C', 'K = M(2πf)²; thesis uses 1.17 Hz (H1 peak); free vibration gave 1.162 Hz', 'Structure'],
+  ['zeta_s', 'Platform damping ratio', '%', 1e-2, 0.01, 'C', 'ζ = 1.15 % from N50 of the bare-SDOF release (decay is not exponential: 1.07 % early, 2.30 % late)', 'Structure'],
+  ['F_c', 'Rail Coulomb friction', 'N', 1, 0.01, 'A', 'Not in the thesis model. Hypothesis switch: the bare-SDOF decay is not exponential, which Coulomb friction would cause. 0 = off', 'Structure'],
+  ['locked', 'Lock platform (absorber alone)', '', 1, 1, 'A', 'Holds x = 0 to study the absorber on a fixed structure', 'Structure'],
+  ['zeta_phi', 'Rolling damping ratio ζ_φ', '%', 1e-2, 0.01, 'Cal', 'Fitted (ζ_φ = 2.79 %) on FV release 1 of 100 mm 4 % Above only; c_φ = 2ζ_φ√(J₀k_φ). Elsewhere: transferred assumption', 'Contact & dissipation'],
+  ['no_slip', 'Enforce rolling without slip (thesis model)', '', 1, 1, 'A', 'On: thesis 2-DOF model, friction only monitored. Off: stick–slip with μ_s, μ_k', 'Contact & dissipation'],
+  ['mu_s', 'Static friction μ_s', '–', 1, 0.01, 'A', 'EVA foam on sandpaper: never measured. Placeholder for sensitivity studies only', 'Contact & dissipation'],
+  ['mu_k', 'Kinetic friction μ_k', '–', 1, 0.01, 'A', 'Never measured. Placeholder', 'Contact & dissipation'],
+  ['delta_rr', 'Rolling-resistance arm δ', 'mm', 1e-3, 0.01, 'A', 'Couple δN opposing spin. Never measured; 0 = off', 'Contact & dissipation'],
+  ['exc', 'Excitation', '', 1, 1, 'A', '', 'Excitation'],
+  ['X', 'Base displacement amplitude', 'mm', 1e-3, 0.1, 'M', 'Crank ±1.5 mm nominal; measured median ≈ 2.1 mm (0.9–3.5 mm over 10 s windows)', 'Excitation'],
+  ['f', 'Harmonic frequency', 'Hz', 1, 0.005, 'A', 'Lab sweep covered 0.87–1.36 Hz', 'Excitation'],
+  ['x0', 'Initial platform offset (release)', 'mm', 1e-3, 1, 'M', 'Free-vibration tests: pulled ≈ 50 mm and released', 'Excitation'],
+  ['phi0', 'Initial rolling angle φ₀', 'deg', Math.PI / 180, 1, 'A', 'Free release of the absorber', 'Excitation'],
+  ['T', 'Duration', 's', 1, 1, 'N', 'Simulated time', 'Simulation'],
+  ['dt', 'Time step', 'ms', 1e-3, 0.1, 'N', 'RK4 step; halve it and compare to check convergence', 'Simulation'],
+];
+const EXC = [['harmonic', 'Harmonic base motion'], ['free', 'Free vibration (release)'], ['stepped', 'Stepped sine 0.90→1.30→0.90 Hz (lab protocol, 55 s per step)']];
+
+const state = {}; const badge = {};
+function labValues(D, mu, pos) {
+  const g = GROUPS[D + '-' + mu];
+  return { R: 168, r_o: g[0], r_i: g[1], a: g[2], b: g[3], L_r: g[4], m_c: g[5], m_r: g[6], m_e: g[7], h: POS[pos] * g[8],
+    t_eva: 3, m_eva: 0, I_extra: 0, M: 12.356, f_s: 1.17, zeta_s: 1.15, F_c: 0, locked: false, zeta_phi: 2.79, no_slip: true,
+    mu_s: 0.5, mu_k: 0.4, delta_rr: 0, exc: 'harmonic', X: 1.5, f: 1.12, x0: 50, phi0: 0, T: 40, dt: 1 };
+}
+
+/* ---------------- build form ---------------- */
+const groupsEl = $('groups'); const groupNames = [...new Set(F.map(f => f[7]))];
+groupsEl.innerHTML = groupNames.map((g, i) => `<details ${i < 2 || g === 'Excitation' || g === 'Contact & dissipation' ? 'open' : ''}><summary>${g}</summary><div class="fields">` +
+  F.filter(f => f[7] === g).map(([id, lab, unit, , step, b, src]) => {
+    let inp;
+    if (id === 'exc') inp = `<select id="i_${id}">${EXC.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
+    else if (id === 'no_slip' || id === 'locked') inp = `<input type="checkbox" id="i_${id}" style="justify-self:start;width:20px;height:20px">`;
+    else inp = `<input type="number" id="i_${id}" step="${step}">`;
+    const wide = id === 'exc';
+    return `<div class="f"${wide ? ' style="grid-template-columns:minmax(0,1fr) 22px"' : ''}><label for="i_${id}">${lab}${unit ? ` <small>${unit}</small>` : ''}</label>${wide ? '' : inp}<span class="b ${b}" id="b_${id}" title="${src.replace(/"/g, '&quot;')}">${b}</span>${wide ? `<div style="grid-column:1/-1">${inp}</div>` : ''}</div>`;
+  }).join('') + `</div></details>`).join('');
+
+const sel = $('preset');
+let opts = '';
+for (const D of [100, 120, 140]) for (const mu of [3, 4, 5]) for (const p of ['Above', 'Center', 'Below']) opts += `<option value="${D}|${mu}|${p}">Lab: ${D} mm, ${mu} %, ${p}</option>`;
+sel.innerHTML = opts + '<option value="custom">Custom (edited)</option>';
+sel.value = '100|4|Above';
+
+function setBadges(fromPreset, cfg) {
+  for (const f of F) { const el = $('b_' + f[0]); if (!el) continue; el.className = 'b ' + f[5]; el.textContent = f[5]; }
+  if (cfg && f0name(cfg) !== '100|4|Above') { const el = $('b_zeta_phi'); el.className = 'b A'; el.textContent = 'A'; el.title = 'Transferred from 100 mm 4 % Above (fitted there only): assumption for this configuration'; }
+  else { const el = $('b_zeta_phi'); el.title = F.find(f => f[0] === 'zeta_phi')[6]; }
+}
+const f0name = c => c;
+function loadPreset(v) {
+  const [D, mu, pos] = v.split('|');
+  const vals = labValues(+D, +mu, pos);
+  for (const k in vals) { const el = $('i_' + k); if (!el) continue; if (el.type === 'checkbox') el.checked = vals[k]; else el.value = vals[k]; }
+  setBadges(true, v);
+  if (pos === 'Center') { $('b_h').className = 'b M'; }
+  updateDerived(); syncVisibility();
+}
+function readAll() {
+  const v = {};
+  for (const [id, , , si] of F) { const el = $('i_' + id); if (!el) continue;
+    v[id] = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : (parseFloat(el.value) || 0) * (si || 1); }
+  return v;
+}
+function buildSys(v) {
+  const ab = { R: v.R, r_o: v.r_o, r_i: v.r_i, m_c: v.m_c, m_r: v.m_r, m_e: v.m_e, a: v.a, b: v.b, L_r: v.L_r, h: v.h, t_eva: v.t_eva, m_eva: v.m_eva > 0 ? v.m_eva : null, I_extra: v.I_extra };
+  const d = E.derived(ab);
+  const K = v.M * (2 * Math.PI * v.f_s) ** 2, C = 2 * v.zeta_s * Math.sqrt(K * v.M);
+  const c_phi = d.k_phi > 0 ? 2 * v.zeta_phi * Math.sqrt(d.J0 * d.k_phi) : 0;
+  return { ab, pr: { M: v.M, K, C, F_c: v.F_c, locked: v.locked },
+    ct: { c_phi, mu_s: v.no_slip ? 1e300 : v.mu_s, mu_k: v.no_slip ? 1e300 : Math.min(v.mu_k, v.mu_s), delta_rr: v.delta_rr, no_slip: v.no_slip, omega_eps: 1e-3, v_eps: 1e-4 } };
+}
+function syncVisibility() {
+  const v = readAll();
+  const show = (id, on) => { const el = $('i_' + id).closest('.f'); el.style.display = on ? '' : 'none'; };
+  show('f', v.exc === 'harmonic'); show('X', v.exc !== 'free'); show('x0', v.exc === 'free'); show('phi0', v.exc === 'free');
+  show('mu_s', !v.no_slip); show('mu_k', !v.no_slip);
+  if (v.exc === 'stepped') { $('i_T').value = 2255; }
+}
+groupsEl.addEventListener('input', ev => {
+  const id = ev.target.id.slice(2); const b = $('b_' + id);
+  if (b && !['exc', 'T', 'dt', 'X', 'f', 'x0', 'phi0', 'no_slip', 'locked'].includes(id)) { b.className = 'b U'; b.textContent = 'U'; b.title = 'Edited by you'; sel.value = 'custom'; }
+  if (id === 'exc') { const ex = ev.target.value; $('i_T').value = ex === 'stepped' ? 2255 : ex === 'free' ? 30 : 40; }
+  syncVisibility(); updateDerived();
+});
+sel.addEventListener('change', () => { if (sel.value !== 'custom') { loadPreset(sel.value); run(); } });
+
+/* ---------------- derived table ---------------- */
+const fmt = (x, d = 3) => !isFinite(x) ? '–' : Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(d) : x.toFixed(d);
+function updateDerived() {
+  const v = readAll(), s = buildSys(v), d = E.derived(s.ab), L = E.linear(s);
+  const mu = d.m_a / v.M, mueff = d.m_eq / v.M;
+  $('kp').innerHTML = [[fmt(d.f0, 3) + ' Hz', 'absorber f₀ (small angle)'], [fmt(d.f0 / v.f_s, 3), 'f₀ / f_platform'], [fmt(100 * mueff, 2) + ' %', 'effective mass ratio μ_eff'], [fmt(d.eta, 3), 'acting fraction η']]
+    .map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
+  const rows = [['Absorber mass m_a', fmt(d.m_a * 1e3, 1) + ' g', 'installed mass ratio ' + fmt(100 * mu, 2) + ' %'],
+    ['CoM offset e = m_e h/m_a', fmt(d.e * 1e3, 2) + ' mm', ''], ['ρ = R − r, κ = ρ/r', fmt(d.rho * 1e3, 1) + ' mm, ' + fmt(d.kappa, 3), ''],
+    ['I_G (Eq. B.1)', fmt(d.I_G * 1e4, 3) + ' ×10⁻⁴ kg·m²', 'k_G = ' + fmt(Math.sqrt(d.I_G / d.m_a) * 1e3, 1) + ' mm'],
+    ['J₀, k_φ', fmt(d.J0, 4) + ' kg·m², ' + fmt(d.k_phi, 4) + ' N·m/rad', ''], ['c_φ', fmt(s.ct.c_phi, 3) + ' N·m·s/rad', ''],
+    ['Coupled linear modes', fmt(L.f[0], 3) + ' / ' + fmt(L.f[1], 3) + ' Hz', 'primary locked: f₀'],
+    ['h_crit (stability)', fmt(d.h_crit * 1e3, 1) + ' mm', 'h/h_crit = ' + fmt(v.h / d.h_crit, 3)]];
+  $('dtab').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="note">${r[2]}</td></tr>`).join('');
+  $('stab').innerHTML = d.k_phi <= 0 ? '<span class="warn">Unstable rest position: k_φ ≤ 0 (h above h_crit). Simulation not meaningful.</span>' : 'All derived values are calculated from the inputs; none of them was measured on the moving absorber.';
+  drawFreq(s);
+}
+
+/* ---------------- plotting ---------------- */
+function plot(cv, series, o = {}) {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.body), ink = css.color, mut = css.getPropertyValue('--mut'), line = css.getPropertyValue('--line');
+  const L = 52, R = 10, T = 8, B = 28;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const s of series) for (let i = 0; i < s.x.length; i++) { const x = s.x[i], y = s.y[i]; if (!isFinite(y)) continue; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (o.ymin != null) y0 = Math.min(y0, o.ymin); if (o.ymax != null) y1 = Math.max(y1, o.ymax);
+  if (o.yfix) [y0, y1] = o.yfix;
+  if (!isFinite(x0)) return; if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; } const pad = (y1 - y0) * 0.06; y0 -= pad; y1 += pad;
+  const X = x => L + (x - x0) / (x1 - x0 || 1) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
+  g.font = '11px Inter,sans-serif'; g.fillStyle = mut; g.strokeStyle = line; g.lineWidth = 1;
+  const ticks = (a, b, n) => { const st = Math.pow(10, Math.floor(Math.log10((b - a) / n))); const m = [1, 2, 5, 10].find(k => (b - a) / (k * st) <= n) * st; const r = []; for (let v = Math.ceil(a / m) * m; v <= b + 1e-12; v += m) r.push(+v.toPrecision(10)); return r; };
+  for (const v of ticks(y0, y1, 5)) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.textAlign = 'right'; g.fillText(String(+v.toPrecision(4)), L - 4, Y(v) + 4); }
+  for (const v of ticks(x0, x1, 6)) { g.textAlign = 'center'; g.fillText(String(+v.toPrecision(4)), X(v), H - B + 14); }
+  g.textAlign = 'center'; g.fillText(o.xl || '', (L + W - R) / 2, H - 2);
+  g.save(); g.translate(11, (T + H - B) / 2); g.rotate(-Math.PI / 2); g.fillText(o.yl || '', 0, 0); g.restore();
+  if (o.bands) { g.fillStyle = 'rgba(217,72,15,.12)'; for (const [a, b] of o.bands) g.fillRect(X(a), T, Math.max(1, X(b) - X(a)), H - T - B); }
+  for (const s of series) {
+    g.strokeStyle = s.c || ink; g.lineWidth = s.w || 1.4; g.setLineDash(s.dash || []); g.beginPath();
+    const n = s.x.length, step = Math.max(1, Math.floor(n / (W * 2)));
+    let pen = false;
+    for (let i = 0; i < n; i += step) { const y = s.y[i]; if (!isFinite(y)) { pen = false; continue; } const px = X(s.x[i]), py = Y(y); if (!pen) { g.moveTo(px, py); pen = true; } else g.lineTo(px, py); }
+    g.stroke(); g.setLineDash([]);
+    if (s.pts) { g.fillStyle = s.c; for (let i = 0; i < n; i++) { g.beginPath(); g.arc(X(s.x[i]), Y(s.y[i]), 3, 0, 7); g.fill(); } }
+  }
+  if (o.cursor != null) { g.strokeStyle = '#d9480f'; g.beginPath(); g.moveTo(X(o.cursor), T); g.lineTo(X(o.cursor), H - B); g.stroke(); }
+}
+function plotCard(host, id, title, legend) {
+  const d = document.createElement('div'); d.className = 'card plotcard';
+  d.innerHTML = `<h3>${title}</h3><div class="legend">${legend.map(([c, t, dash]) => `<span><i style="background:${dash ? 'repeating-linear-gradient(90deg,' + c + ' 0 4px,transparent 4px 7px)' : c}"></i>${t}</span>`).join('')}</div><canvas class="plot" id="${id}"></canvas>`;
+  host.appendChild(d);
+}
+const C1 = '#00a862', C2 = '#2563eb', C3 = '#d9480f', C4 = '#7c3aed', CG = '#8a94a0';
+plotCard($('tab-time'), 'p_x', 'Platform and base displacement', [[C1, 'platform x (relative)'], [CG, 'base x_g']]);
+plotCard($('tab-time'), 'p_phi', 'Rolling angle and spin (shaded: slip phases)', [[C2, 'φ'], [C3, '−θ/κ (equals φ while rolling)', 1]]);
+plotCard($('tab-time'), 'p_mu', 'Friction demand at the contact', [[C4, '|F_t|/N'], [C3, 'μ_s (if slip allowed)', 1], [CG, 'N / (m_a g)']]);
+plotCard($('tab-time'), 'p_E', 'Energy bookkeeping (J)', [[C1, 'E − E₀'], [C3, 'dissipated −D'], [C2, 'base work W'], [CG, 'residual ×10⁶']]);
+plotCard($('tab-time'), 'p_acc', 'Absolute platform acceleration (m/s²)', [[C1, 'model'], [C3, 'measured (record)']]);
+plotCard($('tab-freq'), 'p_bb', 'Absorber frequency vs rolling amplitude (fixed platform, undamped)', [[C2, 'f_NL (quadrature)'], [CG, 'platform frequency', 1]]);
+plotCard($('tab-freq'), 'p_H', 'Linearised no-slip model: |a_platform / a_base|', [[C1, 'with CTMD'], [CG, 'bare platform']]);
+plotCard($('tab-sweep'), 'p_sw', 'Steady-state sweep: peak |a_platform/a_base| (last 20 s of each frequency)', [[C1, 'nonlinear model'], [CG, 'linear model', 1]]);
+plotCard($('tab-sweep'), 'p_swmu', 'Sweep: friction demand and rolling amplitude', [[C4, 'max |F_t|/N'], [C2, 'max |φ| / 100°']]);
+
+function drawFreq(s) {
+  const v = readAll(), d = E.derived(s.ab);
+  if (d.k_phi > 0) {
+    const A = [], fq = [];
+    for (let a = 1; a <= 85; a += 2) { A.push(a); fq.push(E.fNL(s.ab, a * Math.PI / 180)); }
+    plot($('p_bb'), [{ x: A, y: fq, c: C2, w: 2 }, { x: [0, 85], y: [v.f_s, v.f_s], c: CG, dash: [5, 4] }], { xl: 'rolling amplitude φ_max (deg)', yl: 'Hz' });
+  }
+  const L = E.linear(s), bare = { ab: { ...s.ab, m_c: 1e-9, m_r: 0, m_e: 0 }, pr: s.pr, ct: { ...s.ct, c_phi: 0 } }, Lb = E.linear(bare);
+  const f = [], h = [], hb = []; for (let x = 0.8; x <= 1.6; x += 0.002) { f.push(x); h.push(L.H(x)); hb.push(Lb.H(x)); }
+  plot($('p_H'), [{ x: f, y: hb, c: CG }, { x: f, y: h, c: C1, w: 2 }], { xl: 'frequency (Hz)', yl: '|H|' });
+}
+
+/* ---------------- simulation (Web Worker) ---------------- */
+const workerSrc = ENGINE_SRC + `;self.onmessage=e=>{const m=e.data;if(m.type==='sim'){const o=CTMD.simulate(m.sys,m.ex,Object.assign(m.opts,{onProgress:p=>self.postMessage({type:'prog',p})}));self.postMessage({type:'done',o});}
+else if(m.type==='sweep'){const res=[];m.freqs.forEach((f,i)=>{const ex={kind:'harmonic',X:m.X,f,ramp_cycles:3};const o=CTMD.simulate(m.sys,ex,{t_end:m.T,dt:m.dt,y0:[0,0,0,0,0,0],out_every:5});
+let pk=0,mu=0,ph=0;for(let k=0;k<o.t.length;k++){if(o.t[k]<m.T-20)continue;pk=Math.max(pk,Math.abs(o.aa[k]));if(o.N[k]>0)mu=Math.max(mu,Math.abs(o.Ft[k])/o.N[k]);ph=Math.max(ph,Math.abs(o.y[1][k]));}
+const w=2*Math.PI*f;res.push({f,H:pk/(m.X*w*w),mu,ph,stopped:o.stopped,ev:o.events.length});self.postMessage({type:'prog',p:(i+1)/m.freqs.length});});self.postMessage({type:'sweepdone',res});}};`;
+const worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
+let busy = false, OUT = null, REC = null, SWEEP = null;
+worker.onmessage = e => {
+  const m = e.data;
+  if (m.type === 'prog') $('prog').firstElementChild.style.width = (100 * m.p).toFixed(1) + '%';
+  if (m.type === 'done') { busy = false; setBusy(false); OUT = m.o; afterRun(); }
+  if (m.type === 'sweepdone') { busy = false; setBusy(false); SWEEP = m.res; drawSweep(); }
+};
+function setBusy(b) { $('run').disabled = b; $('sweep').disabled = b; if (!b) $('prog').firstElementChild.style.width = '100%'; }
+function steps55() { const up = []; for (let k = 0; k <= 20; k++) up.push(+(0.9 + 0.02 * k).toFixed(2)); const dn = up.slice(0, -1).reverse(); return up.concat(dn).map(f => [f, 55]); }
+let lastSys = null, lastV = null;
+function run() {
+  if (busy) return; const v = readAll(), sys = buildSys(v);
+  if (E.derived(sys.ab).k_phi <= 0) { $('runinfo').innerHTML = '<span class="warn">Not run: unstable configuration.</span>'; return; }
+  let ex = { kind: 'free' }, y0 = [0, 0, 0, 0, 0, 0], T = v.T;
+  if (v.exc === 'harmonic') ex = { kind: 'harmonic', X: v.X, f: v.f, ramp_cycles: 3 };
+  if (v.exc === 'stepped') { ex = { kind: 'stepped', X: v.X, steps: steps55() }; T = Math.min(T, 41 * 55); }
+  if (v.exc === 'free') y0 = [v.x0, v.phi0, 0, 0, 0, 0];
+  if (REC && v.exc === 'record') { ex = { kind: 'record', t: REC.t, a: REC.a }; T = Math.min(T, REC.t[REC.t.length - 1]); }
+  const every = Math.max(1, Math.ceil(T / v.dt / 40000));
+  busy = true; setBusy(true); $('prog').firstElementChild.style.width = '0';
+  $('runinfo').textContent = 'Running…';
+  lastSys = sys; lastV = v;
+  worker.postMessage({ type: 'sim', sys, ex, opts: { t_end: T, dt: v.dt, y0, out_every: every } });
+}
+$('run').onclick = run;
+$('sweep').onclick = () => {
+  if (busy) return; const v = readAll(), sys = buildSys(v);
+  const freqs = []; for (let f = 0.90; f <= 1.401; f += 0.02) freqs.push(+f.toFixed(3));
+  busy = true; setBusy(true); lastSys = sys; lastV = v;
+  document.querySelector('[data-tab=sweep]').click();
+  worker.postMessage({ type: 'sweep', sys, X: v.X || 0.0015, freqs, T: 60, dt: v.dt });
+};
+function drawSweep() {
+  const L = E.linear(lastSys); const f = [], h = []; for (let x = 0.9; x <= 1.4; x += 0.002) { f.push(x); h.push(L.H(x)); }
+  plot($('p_sw'), [{ x: f, y: h, c: CG, dash: [5, 4] }, { x: SWEEP.map(r => r.f), y: SWEEP.map(r => r.H), c: C1, w: 2, pts: 1 }], { xl: 'frequency (Hz)', yl: '|H|' });
+  plot($('p_swmu'), [{ x: SWEEP.map(r => r.f), y: SWEEP.map(r => r.mu), c: C4, w: 2, pts: 1 }, { x: SWEEP.map(r => r.f), y: SWEEP.map(r => r.ph * 180 / Math.PI / 100), c: C2, w: 2, pts: 1 }], { xl: 'frequency (Hz)', yl: '' });
+  const bad = SWEEP.filter(r => r.stopped).length, sl = SWEEP.reduce((a, r) => a + r.ev, 0);
+  $('runinfo').innerHTML = `Sweep: 26 frequencies × 60 s, X = ${fmt(lastV.X * 1e3, 2)} mm. ${bad ? `<span class="warn">${bad} runs lost contact.</span>` : ''} ${lastV.no_slip ? '' : sl + ' stick/slip switches in total.'}`;
+}
+
+function afterRun() {
+  const o = OUT, v = lastV, P = o.P;
+  const t = o.t, mg = P.m * E.G;
+  const bands = []; let st = null;
+  for (let i = 0; i < t.length; i++) { if (o.mode[i] === 1 && st == null) st = t[i]; if (o.mode[i] !== 1 && st != null) { bands.push([st, t[i]]); st = null; } }
+  if (st != null) bands.push([st, t[t.length - 1]]);
+  plot($('p_x'), [{ x: t, y: o.xg.map(x => x * 1e3), c: CG, w: 1 }, { x: t, y: o.y[0].map(x => x * 1e3), c: C1 }], { xl: 't (s)', yl: 'mm' });
+  plot($('p_phi'), [{ x: t, y: o.y[1].map(x => x * 180 / Math.PI), c: C2 }, { x: t, y: o.y[2].map(x => -x / P.kap * 180 / Math.PI), c: C3, dash: [5, 4] }], { xl: 't (s)', yl: 'deg', bands });
+  const mus = [{ x: t, y: o.Ft.map((f, i) => o.N[i] > 0 ? Math.abs(f) / o.N[i] : NaN), c: C4 }, { x: t, y: o.N.map(n => n / mg), c: CG, w: 1 }];
+  if (!v.no_slip) mus.push({ x: [t[0], t[t.length - 1]], y: [v.mu_s, v.mu_s], c: C3, dash: [5, 4] });
+  plot($('p_mu'), mus, { xl: 't (s)', yl: '', ymin: 0, bands });
+  const E0 = o.E[0];
+  plot($('p_E'), [{ x: t, y: o.E.map(e => e - E0), c: C1 }, { x: t, y: o.D.map(d => -d), c: C3 }, { x: t, y: o.W, c: C2 }, { x: t, y: o.E.map((e, i) => 1e6 * (e - E0 + o.D[i] - o.W[i])), c: CG, w: 1 }], { xl: 't (s)', yl: 'J' });
+  const accS = [{ x: t, y: o.aa, c: C1 }];
+  if (REC && v.exc === 'record') accS.unshift({ x: REC.t, y: REC.p, c: C3, w: 1 });
+  plot($('p_acc'), accS, { xl: 't (s)', yl: 'm/s²' });
+  const s = o.stats, nsl = o.events.filter(e => e[1] === 'stick->slip').length;
+  const ok = (c, txt) => `<span class="${c ? 'ok' : 'warn'}">${txt}</span>`;
+  const rows = [
+    ['Energy balance |E−E₀+D−W| / scale', ok(s.balance_error < 1e-6, s.balance_error.toExponential(1)), 'should be ≪ 10⁻⁶; reduce the step if not'],
+    ['max |F_t|/N (friction needed)', fmt(s.mu_req_max, 3), v.no_slip ? 'rolling without slip holds only if the contact can supply this' : 'compare μ_s = ' + v.mu_s],
+    ['min N / (m_a g)', ok(s.N_min > 0, fmt(s.N_min / mg, 3)), '≤ 0 would mean lift-off'],
+    ['max |φ|', ok(s.phi_max < Math.PI / 2, fmt(s.phi_max * 180 / Math.PI, 1) + '°'), 'track spans ±90°'],
+    ['max |x|', fmt(s.x_max * 1e3, 1) + ' mm', ''],
+    ['stick→slip transitions', String(nsl), v.no_slip ? 'slip not allowed (thesis model)' : ''],
+    ['RK4 steps', String(s.steps), 'dt = ' + fmt(v.dt * 1e3, 2) + ' ms']];
+  $('checks').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="note">${r[2]}</td></tr>`).join('');
+  $('runinfo').innerHTML = (o.stopped ? `<span class="warn">Stopped: ${o.stopped}.</span> ` : '') + `Simulated ${fmt(t[t.length - 1], 1)} s.`;
+  $('scrub').max = t.length - 1; playIdx = 0; playT = 0;
+}
+
+/* ---------------- 3D scene ---------------- */
+const cv = $('view');
+const R3 = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(35, 1, 1, 10000);
+cam.position.set(260, 260, 700);
+const ctl = new THREE.OrbitControls(cam, cv); ctl.target.set(0, 170, 0); ctl.update();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445544, 0.85));
+const dl = new THREE.DirectionalLight(0xffffff, 0.7); dl.position.set(300, 600, 400); scene.add(dl);
+const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0.05 });
+const W_TRACK = 80, L_CYL = 60;
+let rig = null;
+function annSector(r1, r2, a0, a1, depth) {
+  const s = new THREE.Shape(); const n = 64;
+  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; const p = [r2 * Math.cos(a), r2 * Math.sin(a)]; i ? s.lineTo(...p) : s.moveTo(...p); }
+  for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; s.lineTo(r1 * Math.cos(a), r1 * Math.sin(a)); }
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 64 }); g.translate(0, 0, -depth / 2); return g;
+}
+function ring(r1, r2, depth) { return annSector(r1, r2, 0, 2 * Math.PI, depth); }
+function buildRig(v) {
+  if (rig) scene.remove(rig.root);
+  const mm = 1000, root = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(700, 20, 460), mat(0x6c757d)); base.position.y = -40; root.add(base);
+  const table = new THREE.Group(); root.add(table);
+  const tb = new THREE.Mesh(new THREE.BoxGeometry(520, 16, 420), mat(0x495057)); tb.position.y = -22; table.add(tb);
+  for (const z of [-150, 150]) { const rl = new THREE.Mesh(new THREE.BoxGeometry(520, 8, 16), mat(0xadb5bd)); rl.position.set(0, -10, z); table.add(rl); }
+  const plat = new THREE.Group(); table.add(plat);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(450, 12, 400), mat(0xc8a97e)); board.position.y = 0; plat.add(board);
+  const plates = new THREE.Mesh(new THREE.BoxGeometry(160, 24, 120), mat(0x868e96)); plates.position.set(0, 18, 130); plat.add(plates);
+  const R = v.R * mm, rho = (v.R - v.r_o) * mm, Oy = 6 + 18 + R;
+  const track = new THREE.Mesh(annSector(R, R + 18, -Math.PI, 0, W_TRACK), mat(0x2b8a3e)); track.position.y = Oy; plat.add(track);
+  const sand = new THREE.Mesh(annSector(R - 1, R, -Math.PI, 0, W_TRACK), mat(0x8d6e63)); sand.position.y = Oy; plat.add(sand);
+  const cyl = new THREE.Group(); plat.add(cyl);
+  const ro = v.r_o * mm, ri = v.r_i * mm, te = v.t_eva * mm;
+  cyl.add(new THREE.Mesh(ring(ri, ro - te, L_CYL), mat(0xe9ecef)));
+  cyl.add(new THREE.Mesh(ring(ro - te, ro, L_CYL + 2), mat(0x212529)));
+  const rod = new THREE.Mesh(new THREE.BoxGeometry(5, v.L_r * mm, 5), mat(0x868e96)); cyl.add(rod);
+  const blk = new THREE.Mesh(new THREE.BoxGeometry(Math.max(v.a * mm, 4), Math.max(v.b * mm, 4), 26), mat(0x1c7ed6)); blk.position.y = v.h * mm; cyl.add(blk);
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(4, 10, L_CYL + 3), mat(0xf59f00)); mark.position.y = ro - 5; cyl.add(mark);
+  const gdot = new THREE.Mesh(new THREE.SphereGeometry(4.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xe03131 })); plat.add(gdot);
+  const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 50, 0xd9480f, 14, 9); plat.add(arrow);
+  scene.add(root);
+  rig = { root, table, plat, cyl, gdot, arrow, Oy, rho, ro, e: E.derived(buildSys(v).ab).e * mm };
+}
+function pose(x, xg, ph, th, Ft, N, mg) {
+  if (!rig) return;
+  rig.table.position.x = xg * 1000; rig.plat.position.x = x * 1000;
+  const cx = rig.rho * Math.sin(ph), cy = rig.Oy - rig.rho * Math.cos(ph);
+  rig.cyl.position.set(cx, cy, 0); rig.cyl.rotation.z = th;
+  rig.gdot.position.set(cx - rig.e * Math.sin(th), cy + rig.e * Math.cos(th), L_CYL / 2 + 6);
+  const P = new THREE.Vector3((rig.rho + rig.ro) * Math.sin(ph), rig.Oy - (rig.rho + rig.ro) * Math.cos(ph), L_CYL / 2 + 6);
+  const Fx = Ft * Math.cos(ph) - N * Math.sin(ph), Fy = Ft * Math.sin(ph) + N * Math.cos(ph), Fm = Math.hypot(Fx, Fy);
+  rig.arrow.visible = $('showF').checked && Fm > 0;
+  rig.arrow.position.copy(P); rig.arrow.setDirection(new THREE.Vector3(Fx / Fm, Fy / Fm, 0)); rig.arrow.setLength(Math.max(20, 90 * Fm / mg), 14, 9);
+}
+function resize() { const w = cv.clientWidth, h = cv.clientHeight; R3.setPixelRatio(devicePixelRatio || 1); R3.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(cv);
+let playing = true, playIdx = 0, playT = 0, lastFrame = null;
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
+$('scrub').oninput = e => { playIdx = +e.target.value; playT = OUT ? OUT.t[playIdx] : 0; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (OUT && lastV) {
+    if (!rig || rig.key !== JSON.stringify(lastV)) { buildRig(lastV); rig.key = JSON.stringify(lastV); }
+    if (playing && lastFrame != null && !reduce) {
+      playT += (ts - lastFrame) / 1000 * parseFloat($('speed').value);
+      if (playT > OUT.t[OUT.t.length - 1]) playT = 0;
+      while (playIdx < OUT.t.length - 1 && OUT.t[playIdx + 1] <= playT) playIdx++;
+      if (OUT.t[playIdx] > playT) playIdx = 0;
+      $('scrub').value = playIdx;
+    }
+    const i = playIdx;
+    pose(OUT.y[0][i], OUT.xg[i], OUT.y[1][i], OUT.y[2][i], OUT.Ft[i], OUT.N[i], OUT.P.m * E.G);
+    $('tnow').textContent = 't = ' + OUT.t[i].toFixed(2) + ' s' + (OUT.mode[i] === 1 ? ' · slipping' : '');
+  }
+  lastFrame = ts;
+  R3.render(scene, cam);
+}
+requestAnimationFrame(frame);
+
+/* ---------------- tabs ---------------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  for (const k of ['time', 'freq', 'sweep']) $('tab-' + k).hidden = k !== b.dataset.tab;
+  if (b.dataset.tab === 'time' && OUT) afterRun();
+  if (b.dataset.tab === 'freq') updateDerived();
+  if (b.dataset.tab === 'sweep' && SWEEP) drawSweep();
+});
+
+/* ---------------- measured record ---------------- */
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const txt = await f.text(); const t = [], a = [], p = [];
+  for (const line of txt.split(/\r?\n/)) { const c = line.split(','); if (c.length < 2) continue; const x = +c[0], y = +c[1]; if (!isFinite(x) || !isFinite(y) || c[0].trim() === '') continue; t.push(x); a.push(y); p.push(c.length > 2 ? +c[2] : NaN); }
+  if (t.length < 10) { $('fileinfo').textContent = 'No numeric rows found.'; return; }
+  const n = t.length, tm = t.reduce((s, v) => s + v, 0) / n;
+  const detr = y => { const ym = y.reduce((s, v) => s + v, 0) / n; let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (t[i] - tm) * (y[i] - ym); sxx += (t[i] - tm) ** 2; } const k = sxy / sxx; return y.map((v, i) => v - ym - k * (t[i] - tm)); };
+  const t0 = t[0];
+  REC = { t: t.map(v => v - t0), a: detr(a), p: p.some(isFinite) ? detr(p) : [] };
+  const sel = $('i_exc'); if (![...sel.options].some(o => o.value === 'record')) sel.insertAdjacentHTML('beforeend', '<option value="record">Measured base acceleration (uploaded record)</option>');
+  sel.value = 'record'; $('i_T').value = Math.ceil(REC.t[n - 1]); syncVisibility();
+  $('fileinfo').textContent = `${n} samples, ${REC.t[n - 1].toFixed(1)} s. Excitation set to the record; press Run.`;
+};
+
+/* ---------------- start ---------------- */
+loadPreset('100|4|Above');
+run();
+}
+</script>
+</body>
+</html>
